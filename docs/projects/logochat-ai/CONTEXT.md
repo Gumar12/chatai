@@ -212,8 +212,9 @@ complaints (id, session_id, summary, resolved, created_at)
 Docker + БД с миграциями + FastAPI скелет + модели SQLAlchemy + Redis + Celery + seed-скрипты. После фазы проект запускается, но не содержит бизнес-логики.
 - 0.1 skeleton → 0.2 database → 0.3 fastapi-skeleton → 0.4 models-clients → 0.5 seed-scripts → 0.6 verification
 
-### phase-1-mvp/ *(TBD)*
-Минимальный работающий пайплайн: webhook → gate → intent → debounce → context → llm → tools → humanizer → отправка в Instagram. Создаётся после завершения phase-0.
+### [phase-1-mvp/](phase-1-mvp/README.md) — MVP Pipeline
+Минимальный работающий пайплайн: webhook → gate → intent → debounce → context → llm → tools → humanizer → отправка в Instagram.
+- 1.1 webhook+instagram → 1.2 db-operations → 1.3 gate+intent+debounce → 1.4 context+rag → 1.5 llm+providers → 1.6 tools → 1.7 humanizer+logger+scheduler → 1.8 celery-tasks → 1.9 integration
 
 ### phase-2-* *(TBD)*
 Расширения: shadow evaluations, A/B метрики, Google Sheets sync, admin panel.
