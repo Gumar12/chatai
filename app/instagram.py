@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+import httpx
+
+from app.logging import get_logger
+
+log = get_logger(__name__)
+
+
+class InstagramAPI:
+    def __init__(self, access_token: str, api_version: str = "v21.0"):
+        self.base_url = f"https://graph.instagram.com/{api_version}/me"
+        self.params = {"access_token": access_token}
+        self.client = httpx.AsyncClient(timeout=15.0)
+        self._token_set = bool(access_token)
+
+    async def close(self) -> None:
+        await self.client.aclose()
+
+    async def _post(self, payload: dict) -> dict:
+        if not self._token_set:
+            log.warning("instagram_send_skipped", reason="no access token")
+            return {}
+        resp = await self.client.post(
+            f"{self.base_url}/messages",
+            params=self.params,
+            json=payload,
+        )
+        if resp.status_code != 200:
+            log.error(
+                "instagram_api_error",
+                status=resp.status_code,
+                body=resp.text[:500],
+            )
+        return resp.json() if resp.status_code == 200 else {"error": resp.text[:500]}
+
+    async def send_text(self, recipient_id: str, text: str) -> dict:
+        return await self._post({
+            "recipient": {"id": recipient_id},
+            "message": {"text": text},
+        })
+
+    async def send_quick_replies(
+        self, recipient_id: str, text: str, quick_replies: list[dict]
+    ) -> dict:
+        return await self._post({
+            "recipient": {"id": recipient_id},
+            "message": {"text": text, "quick_replies": quick_replies},
+        })
+
+    async def send_sender_action(self, recipient_id: str, action: str) -> dict:
+        return await self._post({
+            "recipient": {"id": recipient_id},
+            "sender_action": action,
+        })
+
+    async def send_template(self, recipient_id: str, template_payload: dict) -> dict:
+        return await self._post({
+            "recipient": {"id": recipient_id},
+            "message": {"attachment": template_payload},
+        })
