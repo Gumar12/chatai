@@ -269,8 +269,10 @@ function process_event(event):
 
 ```
 function escalate_to_admin(ctx, reason, urgency="urgent"):
-    # 1. Замолкаем на клиенте
-    db.update_session(ctx.session_id, bot_status="paused", current_stage="escalated")
+    # 1. Замолкаем на клиенте. current_stage НЕ трогаем — "escalated" это действие
+    # (бот передал админу), а не стадия воронки. Сохранённая prev_stage нужна
+    # для аналитики «на каком этапе чаще всего эскалируем».
+    db.update_session(ctx.session_id, bot_status="paused")
     redis.setex(f"session:paused:{ctx.session_id}", 3600, "1")
 
     # 2. Короткое сообщение клиенту

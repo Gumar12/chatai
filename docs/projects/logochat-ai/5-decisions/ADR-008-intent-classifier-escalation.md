@@ -64,8 +64,11 @@ reason: string (2-3 слова, почему)
 
 ```python
 async def escalate_to_admin(ctx: PipelineContext, reason: str, urgency: str = "urgent"):
-    # 1. Замолкаем на клиенте
-    db.update_session(ctx.session_id, bot_status="paused", current_stage="escalated")
+    # 1. Замолкаем на клиенте. current_stage НЕ трогаем: "escalated" это действие
+    # (бот передал админу), а не стадия воронки. prev_stage сохраняется — полезно
+    # для аналитики. Факт эскалации пишем отдельно в funnel_events.stage='escalated'
+    # (funnel_events.stage без CHECK-констрейнта).
+    db.update_session(ctx.session_id, bot_status="paused")
     redis.setex(f"session:paused:{ctx.session_id}", 3600, "1")
 
     # 2. Отправляем клиенту короткое сообщение
