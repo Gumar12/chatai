@@ -1,6 +1,7 @@
 FROM python:3.11-slim
 
 WORKDIR /code
+ENV PYTHONPATH=/code
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential curl \
