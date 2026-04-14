@@ -29,7 +29,7 @@
 | # | Этап | Зависит от | Время | Статус |
 |---|------|-----------|-------|--------|
 | 0.1 | [skeleton — структура проекта + Docker](stage-0.1-skeleton.md) | — | M | ✅ done |
-| 0.2 | [database — Alembic + первая миграция](stage-0.2-database.md) | 0.1 | M | ⏸ pending |
+| 0.2 | [database — Alembic + первая миграция](stage-0.2-database.md) | 0.1 | M | ✅ done |
 | 0.3 | [fastapi-skeleton — /health, /readiness, lifespan](stage-0.3-fastapi-skeleton.md) | 0.1 | S | ⏸ pending |
 | 0.4 | [models-clients — SQLAlchemy models + Redis + Celery](stage-0.4-models-clients.md) | 0.2, 0.3 | M | ⏸ pending |
 | 0.5 | [seed-scripts — characters, doctors, schedule, services, rag](stage-0.5-seed-scripts.md) | 0.4 | M | ⏸ pending |
