@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
@@ -10,6 +11,7 @@ from app.config import get_settings
 from app.db.session import dispose_engine, get_db_session, init_engine
 from app.instagram import InstagramAPI
 from app.logging import get_logger, setup_logging
+from app.pipeline.intent import load_keywords
 from app.webhook import router as webhook_router
 
 setup_logging()
@@ -23,6 +25,10 @@ async def lifespan(app: FastAPI):
     init_engine()
     await init_redis()
     app.state.instagram = InstagramAPI(settings.META_PAGE_ACCESS_TOKEN, settings.META_API_VERSION)
+    load_keywords(
+        Path("data/keywords/urgent.txt"),
+        Path("data/keywords/hot.txt"),
+    )
     log.info("subsystems_ready")
     yield
     log.info("app_stopping")

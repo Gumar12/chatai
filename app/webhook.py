@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.config import get_settings
 from app.logging import get_logger
+from app.pipeline.gate import process_event as gate_process_event
 from app.schemas import MessagingEvent, WebhookPayload
 
 log = get_logger(__name__)
@@ -27,7 +28,7 @@ def _verify_signature(raw_body: bytes, signature_header: str, app_secret: str) -
 
 
 async def _process_event(event: MessagingEvent) -> None:
-    """Заглушка — реализация в stage-1.3."""
+    """Обёртка над gate.process_event с логированием на входе."""
     log.info(
         "webhook_event_received",
         sender=event.sender.id,
@@ -35,6 +36,10 @@ async def _process_event(event: MessagingEvent) -> None:
         has_message=event.message is not None,
         has_postback=event.postback is not None,
     )
+    try:
+        await gate_process_event(event)
+    except Exception as e:
+        log.error("gate_process_event_error", error=str(e), error_type=type(e).__name__)
 
 
 @router.get("/webhook", response_model=None)
