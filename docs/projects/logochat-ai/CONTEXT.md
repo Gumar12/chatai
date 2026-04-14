@@ -275,10 +275,10 @@ logochat-ai/
 
 ## Текущий статус
 
-**Версия:** 0.0.1 (планирование)
-**Код:** не написан
-**Документация:** все обязательные зоны заполнены — CONTEXT.md + 1-core (schema, types, state) + 2-red (core-logic, rbac) + 3-yellow (integrations) + 4-green (cicd, monitoring) + 5-decisions (7 ADR) + glossary. Frontend зона (3-yellow/frontend.md) не создана — MVP без UI, панель оператора отложена
-**Следующий шаг:** регистрация Meta App → написать webhook-приёмник → ngrok-тест
+**Версия:** 0.0.1 (фаза 0 завершена)
+**Код:** фундамент готов — Docker, миграции, FastAPI скелет, SQLAlchemy модели, Redis, Celery, seed-скрипты
+**Документация:** все обязательные зоны заполнены — CONTEXT.md + 1-core (schema, types, state) + 2-red (core-logic, rbac) + 3-yellow (integrations) + 4-green (cicd, monitoring) + 5-decisions (8 ADR) + glossary. Frontend зона (3-yellow/frontend.md) не создана — MVP без UI, панель оператора отложена
+**Следующий шаг:** phase-1-mvp — webhook приёмник, pipeline обработки сообщений, интеграция с Instagram
 
 ## Источники
 

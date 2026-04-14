@@ -32,8 +32,8 @@
 | 0.2 | [database — Alembic + первая миграция](stage-0.2-database.md) | 0.1 | M | ✅ done |
 | 0.3 | [fastapi-skeleton — /health, /readiness, lifespan](stage-0.3-fastapi-skeleton.md) | 0.1 | S | ✅ done |
 | 0.4 | [models-clients — SQLAlchemy models + Redis + Celery](stage-0.4-models-clients.md) | 0.2, 0.3 | M | ✅ done |
-| 0.5 | [seed-scripts — characters, doctors, schedule, services, rag](stage-0.5-seed-scripts.md) | 0.4 | M | ⏸ pending |
-| 0.6 | [verification — финальная проверка фазы](stage-0.6-verification.md) | 0.5 | S | ⏸ pending |
+| 0.5 | [seed-scripts — characters, doctors, schedule, services, rag](stage-0.5-seed-scripts.md) | 0.4 | M | ✅ done |
+| 0.6 | [verification — финальная проверка фазы](stage-0.6-verification.md) | 0.5 | S | ✅ done |
 
 **Обозначения:** S = до 1ч, M = 1-3ч, L = 3+ч (такое дели дальше).
 
