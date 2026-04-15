@@ -26,6 +26,14 @@ class ToolCall(BaseModel):
     call_id: str = ""
 
 
+class LLMConfig(BaseModel):
+    provider: Literal["openai", "anthropic", "deepseek"]
+    model: str
+    temperature: float = 0.7
+    max_tokens: int = 1000
+    max_context_tokens: int = 8000
+
+
 class LLMResponse(BaseModel):
     parts: list[str] = Field(..., min_length=1, max_length=5)
     quick_replies: Optional[list[QuickReplyOption]] = None

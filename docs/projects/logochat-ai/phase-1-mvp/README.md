@@ -33,7 +33,7 @@
 | 1.2 | [db-operations — CRUD-слой для pipeline](stage-1.2-db-operations.md) | phase-0 | M | ⏸ pending |
 | 1.3 | [gate + intent + debounce — входная часть pipeline](stage-1.3-gate-intent-debounce.md) | 1.1, 1.2 | L | ⏸ pending |
 | 1.4 | [context + rag — сборка контекста для LLM](stage-1.4-context-rag.md) | 1.2 | M | ✅ done |
-| 1.5 | [llm + providers — вызов LLM с tool loop](stage-1.5-llm-providers.md) | 1.4 | M | ⏸ pending |
+| 1.5 | [llm + providers — вызов LLM с tool loop](stage-1.5-llm-providers.md) | 1.4 | M | ✅ done |
 | 1.6 | [tools — check_availability, book_appointment, log_complaint, search_knowledge](stage-1.6-tools.md) | 1.2, 1.5 | M | ⏸ pending |
 | 1.7 | [humanizer + logger + scheduler — отправка, логирование, дожим](stage-1.7-humanizer-logger-scheduler.md) | 1.1, 1.5, 1.6 | M | ⏸ pending |
 | 1.8 | [celery-tasks — process_debounced, followup, stubs](stage-1.8-celery-tasks.md) | 1.3, 1.7 | M | ⏸ pending |
