@@ -9,7 +9,13 @@ celery_app = Celery(
     "logochat",
     broker=settings.CELERY_BROKER_URL,
     backend=settings.CELERY_RESULT_BACKEND,
-    include=["app.tasks.cleanup"],
+    include=[
+        "app.tasks.cleanup",
+        "app.tasks.pipeline",
+        "app.tasks.followup",
+        "app.tasks.shadow",
+        "app.tasks.sync_sheets",
+    ],
 )
 
 celery_app.conf.update(
@@ -19,10 +25,22 @@ celery_app.conf.update(
     worker_prefetch_multiplier=4,
     timezone="UTC",
     enable_utc=True,
+    task_default_queue="default",
+    task_routes={
+        "app.tasks.pipeline.process_hot_lead": {"queue": "high_priority"},
+    },
     beat_schedule={
         "cleanup_processed_webhooks_daily": {
             "task": "app.tasks.cleanup.cleanup_processed_webhooks",
             "schedule": crontab(hour=3, minute=0),
+        },
+        "sync_appointments_every_5min": {
+            "task": "app.tasks.sync_sheets.sync_appointments",
+            "schedule": crontab(minute="*/5"),
+        },
+        "sync_complaints_every_5min": {
+            "task": "app.tasks.sync_sheets.sync_complaints",
+            "schedule": crontab(minute="*/5"),
         },
     },
 )
