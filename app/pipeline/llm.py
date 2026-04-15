@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 from app.logging import get_logger
+from app.pipeline import tools as tools_module
 from app.pipeline.providers import get_provider
 from app.pipeline.types import LLMConfig, LLMResponse, PipelineContext, ToolCall
 
@@ -140,17 +141,6 @@ def _llm_config_from_character(character: Any) -> LLMConfig:
     return LLMConfig.model_validate(raw)
 
 
-async def _execute_tool_stub(call: ToolCall, ctx: PipelineContext) -> dict:
-    # TODO(stage-1.6): заменить на tools.execute() из app/pipeline/tools.py
-    log.info(
-        "tool_stub_called",
-        name=call.name,
-        call_id=call.call_id,
-        session_id=ctx.session_id,
-    )
-    return {"error": "not_implemented", "tool": call.name}
-
-
 def _assistant_tool_calls_message(tool_calls: list[ToolCall]) -> dict:
     return {
         "role": "assistant",
@@ -194,13 +184,13 @@ async def call_llm(ctx: PipelineContext) -> LLMResponse:
     while response.tool_calls and iteration < MAX_TOOL_ITERATIONS:
         iteration += 1
         messages.append(_assistant_tool_calls_message(response.tool_calls))
-        for tc in response.tool_calls:
-            result = await _execute_tool_stub(tc, ctx)
+        tool_results = await tools_module.execute_all(response.tool_calls, ctx)
+        for tr in tool_results:
             messages.append(
                 {
                     "role": "tool",
-                    "tool_call_id": tc.call_id,
-                    "content": json.dumps(result, ensure_ascii=False),
+                    "tool_call_id": tr.call_id,
+                    "content": json.dumps(tr.result, ensure_ascii=False),
                 }
             )
         response = await provider.generate(
