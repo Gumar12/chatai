@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     CELERY_BROKER_URL: str = "redis://redis:6379/1"
     CELERY_RESULT_BACKEND: str = "redis://redis:6379/2"
 
+    # Instagram Private (instagrapi)
+    IG_USERNAME: str = ""
+    IG_PASSWORD: str = ""
+    IG_SESSION_PATH: str = "data/ig_session.json"
+    IG_POLL_INTERVAL: int = 10  # секунд между опросами DM
+
     # Business
     DEFAULT_CONSULTATION_DURATION_MIN: int = 60
 

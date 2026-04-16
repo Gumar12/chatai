@@ -10,7 +10,7 @@ from app.cache.redis import close_redis, get_redis, init_redis
 from app.config import get_settings
 from app.db.session import dispose_engine, get_db_session, init_engine
 from app.logging import get_logger, setup_logging
-from app.messenger import InstagramOfficialTransport
+from app.messenger import InstagramOfficialTransport, InstagrapiTransport
 from app.pipeline.intent import load_keywords
 from app.webhook import router as webhook_router
 
@@ -28,8 +28,16 @@ async def lifespan(app: FastAPI):
         app.state.transport = InstagramOfficialTransport(
             settings.META_PAGE_ACCESS_TOKEN, settings.META_API_VERSION
         )
+    elif settings.MESSENGER_TYPE == "instagram_private":
+        # login() не вызываем здесь — он блокирующий.
+        # Логин происходит внутри Celery task poll_instagram_dm.
+        app.state.transport = InstagrapiTransport(
+            username=settings.IG_USERNAME,
+            password=settings.IG_PASSWORD,
+            session_path=settings.IG_SESSION_PATH,
+        )
     else:
-        # telegram / instagram_private — будут добавлены в stage 1.11 / 1.12
+        # telegram — будет добавлен в stage 1.11
         app.state.transport = InstagramOfficialTransport(
             settings.META_PAGE_ACCESS_TOKEN, settings.META_API_VERSION
         )

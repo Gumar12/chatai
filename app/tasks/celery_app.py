@@ -1,3 +1,5 @@
+import os
+
 from celery import Celery
 from celery.schedules import crontab
 
@@ -15,6 +17,7 @@ celery_app = Celery(
         "app.tasks.followup",
         "app.tasks.shadow",
         "app.tasks.sync_sheets",
+        "app.tasks.poll_instagram",
     ],
 )
 
@@ -41,6 +44,10 @@ celery_app.conf.update(
         "sync_complaints_every_5min": {
             "task": "app.tasks.sync_sheets.sync_complaints",
             "schedule": crontab(minute="*/5"),
+        },
+        "poll-instagram-dm": {
+            "task": "poll_instagram_dm",
+            "schedule": float(os.environ.get("IG_POLL_INTERVAL", 10)),
         },
     },
 )
