@@ -221,6 +221,8 @@ async def process_event(event: MessagingEvent) -> Optional[PipelineContext]:
     ctx = PipelineContext(
         ig_user_id=event.sender.id,
         ig_message_id=mid,
+        sender_id=event.sender.id,
+        messenger_type=getattr(event, "_messenger_type", "instagram_official"),
         user_id=user.id,
         session_id=session_orm.id,
         session=SessionState.from_orm_obj(session_orm),

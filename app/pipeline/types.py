@@ -97,6 +97,8 @@ class PipelineContext(BaseModel):
 
     ig_user_id: str
     ig_message_id: str
+    sender_id: str = ""
+    messenger_type: str = ""
     user_id: Optional[int] = None
     session_id: Optional[int] = None
     session: Optional[SessionState] = None

@@ -100,13 +100,13 @@ async def escalate_to_admin(
     # 2. Короткое сообщение клиенту
     try:
         from app.main import app as fastapi_app  # lazy: разрываем циклический импорт
-        instagram = fastapi_app.state.instagram
-        await instagram.send_text(
-            ctx.ig_user_id,
+        transport = fastapi_app.state.transport
+        await transport.send_text(
+            ctx.sender_id or ctx.ig_user_id,
             "Благодарю за обращение! Администратор подключится к вам в ближайшие минуты.",
         )
     except Exception as e:
-        log.warning("instagram_send_failed_in_escalate", error=str(e))
+        log.warning("transport_send_failed_in_escalate", error=str(e))
 
     # 3. Алерт админу
     await alert_admin(

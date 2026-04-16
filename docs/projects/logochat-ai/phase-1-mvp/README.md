@@ -38,6 +38,9 @@
 | 1.7 | [humanizer + logger + scheduler — отправка, логирование, дожим](stage-1.7-humanizer-logger-scheduler.md) | 1.1, 1.5, 1.6 | M | ✅ done |
 | 1.8 | [celery-tasks — process_debounced, followup, stubs](stage-1.8-celery-tasks.md) | 1.3, 1.7 | M | ✅ done |
 | 1.9 | [integration — сквозной тест через ngrok](stage-1.9-integration.md) | 1.8 | M | ⏸ pending |
+| 1.10 | [transport abstraction — абстракция мессенджер-транспорта](stage-1.10-transport-abstraction.md) | 1.1–1.9 | M | ⏸ pending |
+| 1.11 | [telegram transport — адаптер для тестирования pipeline](stage-1.11-telegram-transport.md) | 1.10 | M | ⏸ pending |
+| 1.12 | [instagram private — instagrapi для работы без Meta API](stage-1.12-instagram-private-transport.md) | 1.10 | M | ⏸ pending |
 
 **Обозначения:** S = до 1ч, M = 1-3ч, L = 3+ч.
 
@@ -63,6 +66,17 @@ phase-0 (done)
 ```
 
 1.1 и 1.2 могут идти параллельно. 1.4 может идти параллельно с 1.3 (обе зависят от 1.2).
+
+```
+                    1.9 integration
+                        │
+                    1.10 transport abstraction
+                      ├────────────┐
+                      │            │
+              1.11 telegram    1.12 instagram private
+```
+
+1.11 и 1.12 могут идти параллельно (обе зависят только от 1.10).
 
 ## Критерий завершения фазы
 

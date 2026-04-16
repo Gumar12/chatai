@@ -9,8 +9,8 @@ from app import __version__
 from app.cache.redis import close_redis, get_redis, init_redis
 from app.config import get_settings
 from app.db.session import dispose_engine, get_db_session, init_engine
-from app.instagram import InstagramAPI
 from app.logging import get_logger, setup_logging
+from app.messenger import InstagramOfficialTransport
 from app.pipeline.intent import load_keywords
 from app.webhook import router as webhook_router
 
@@ -24,7 +24,15 @@ async def lifespan(app: FastAPI):
     log.info("app_starting", env=settings.APP_ENV, version=__version__)
     init_engine()
     await init_redis()
-    app.state.instagram = InstagramAPI(settings.META_PAGE_ACCESS_TOKEN, settings.META_API_VERSION)
+    if settings.MESSENGER_TYPE == "instagram_official":
+        app.state.transport = InstagramOfficialTransport(
+            settings.META_PAGE_ACCESS_TOKEN, settings.META_API_VERSION
+        )
+    else:
+        # telegram / instagram_private — будут добавлены в stage 1.11 / 1.12
+        app.state.transport = InstagramOfficialTransport(
+            settings.META_PAGE_ACCESS_TOKEN, settings.META_API_VERSION
+        )
     load_keywords(
         Path("data/keywords/urgent.txt"),
         Path("data/keywords/hot.txt"),
@@ -32,7 +40,7 @@ async def lifespan(app: FastAPI):
     log.info("subsystems_ready")
     yield
     log.info("app_stopping")
-    await app.state.instagram.close()
+    await app.state.transport.close()
     await close_redis()
     await dispose_engine()
 

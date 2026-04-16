@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     CLINIC_TZ: str = "Asia/Almaty"
 
+    # Transport
+    MESSENGER_TYPE: Literal["instagram_official", "telegram", "instagram_private"] = "instagram_official"
+
     # Meta
     META_APP_ID: str = ""
     META_APP_SECRET: str = ""

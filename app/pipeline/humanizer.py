@@ -25,18 +25,16 @@ def calculate_delay(text: str) -> float:
     return min(_DELAY_MAX, max(_DELAY_MIN, base + length_delay))
 
 
-def _quick_replies_to_meta(items: Iterable[QuickReplyOption]) -> list[dict]:
-    return [
-        {"content_type": "text", "title": qr.title, "payload": qr.payload}
-        for qr in items
-    ]
+def _buttons_from_quick_replies(items: Iterable[QuickReplyOption]) -> list[dict]:
+    """Конвертирует QuickReplyOption в унифицированный формат кнопок для транспорта."""
+    return [{"title": qr.title, "payload": qr.payload} for qr in items]
 
 
-def _get_instagram():
+def _get_transport():
     # lazy: разрываем циклический импорт (как в pipeline/intent.py)
     from app.main import app as fastapi_app
 
-    return fastapi_app.state.instagram
+    return fastapi_app.state.transport
 
 
 async def _save_user_message_if_new(
@@ -63,7 +61,7 @@ async def send_response(ctx: PipelineContext) -> None:
         return
 
     parts = list(ctx.llm_response.parts) or [_FALLBACK_TEXT]
-    instagram = _get_instagram()
+    transport = _get_transport()
 
     # user message — сохраняем до отправки ответов, если ещё не сохранён
     if ctx.session_id is not None and ctx.ig_message_id and ctx.raw_text:
@@ -83,7 +81,7 @@ async def send_response(ctx: PipelineContext) -> None:
 
     for i, part in enumerate(parts):
         try:
-            await instagram.send_sender_action(ctx.ig_user_id, "typing_on")
+            await transport.send_typing(ctx.sender_id or ctx.ig_user_id)
         except Exception as e:
             log.warning(
                 "humanizer_typing_failed",
@@ -93,15 +91,16 @@ async def send_response(ctx: PipelineContext) -> None:
 
         await asyncio.sleep(calculate_delay(part))
 
+        recipient = ctx.sender_id or ctx.ig_user_id
         try:
             if i == last_idx and quick_replies:
-                await instagram.send_quick_replies(
-                    ctx.ig_user_id,
+                await transport.send_buttons(
+                    recipient,
                     text=part,
-                    quick_replies=_quick_replies_to_meta(quick_replies),
+                    buttons=_buttons_from_quick_replies(quick_replies),
                 )
             else:
-                await instagram.send_text(ctx.ig_user_id, part)
+                await transport.send_text(recipient, part)
         except Exception as e:
             log.warning(
                 "humanizer_send_failed",
