@@ -28,11 +28,11 @@ async def lifespan(app: FastAPI):
         app.state.transport = InstagramOfficialTransport(
             settings.META_PAGE_ACCESS_TOKEN, settings.META_API_VERSION
         )
-    else:
-        # telegram / instagram_private — будут добавлены в stage 1.11 / 1.12
-        app.state.transport = InstagramOfficialTransport(
-            settings.META_PAGE_ACCESS_TOKEN, settings.META_API_VERSION
-        )
+    elif settings.MESSENGER_TYPE == "telegram":
+        from app.messenger import TelegramTransport
+        from app.webhook_telegram import router as tg_router
+        app.state.transport = TelegramTransport(settings.TELEGRAM_BOT_TOKEN)
+        app.include_router(tg_router)
     load_keywords(
         Path("data/keywords/urgent.txt"),
         Path("data/keywords/hot.txt"),
