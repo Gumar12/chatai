@@ -43,3 +43,6 @@ logs/
 
 # Docker
 docker-compose.override.yml
+
+# Instagram Private session (instagrapi) — содержит токены, не коммитить
+data/ig_session.json

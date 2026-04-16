@@ -33,6 +33,15 @@ async def lifespan(app: FastAPI):
         from app.webhook_telegram import router as tg_router
         app.state.transport = TelegramTransport(settings.TELEGRAM_BOT_TOKEN)
         app.include_router(tg_router)
+    elif settings.MESSENGER_TYPE == "instagram_private":
+        from app.messenger import InstagrapiTransport
+        # login() не вызываем здесь — он блокирующий.
+        # Логин происходит внутри Celery task poll_instagram_dm.
+        app.state.transport = InstagrapiTransport(
+            username=settings.IG_USERNAME,
+            password=settings.IG_PASSWORD,
+            session_path=settings.IG_SESSION_PATH,
+        )
     load_keywords(
         Path("data/keywords/urgent.txt"),
         Path("data/keywords/hot.txt"),

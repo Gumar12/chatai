@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = ""
     TELEGRAM_WEBHOOK_SECRET: str = ""
 
+    # Instagram Private (instagrapi)
+    IG_USERNAME: str = ""
+    IG_PASSWORD: str = ""
+    IG_SESSION_PATH: str = "data/ig_session.json"
+    IG_POLL_INTERVAL: int = 10  # секунд между опросами DM
+
     # Business
     DEFAULT_CONSULTATION_DURATION_MIN: int = 60
 
