@@ -23,11 +23,11 @@
 
 | #   | Этап                                                                  | Зависит от | Время | Статус |
 |-----|-----------------------------------------------------------------------|------------|-------|--------|
-| 2.1 | [llm-intent-classifier — nano-LLM + эскалация](stage-2.1-llm-intent-classifier.md) | phase-1    | M     | ⏸ pending |
+| 2.1 | [llm-intent-classifier — nano-LLM + эскалация](stage-2.1-llm-intent-classifier.md) | phase-1    | M     | ✅ done |
 | 2.2 | [deepseek-provider — реализация + primary переключатель](stage-2.2-deepseek-provider.md) | phase-1    | M     | ✅ done |
 | 2.3 | [shadow-mode-full — сравнение характеров, запись evaluations](stage-2.3-shadow-mode-full.md) | 2.2        | L     | ✅ done |
-| 2.4 | [ab-metrics — характеры из БД, funnel per-character](stage-2.4-ab-metrics.md) | 2.3        | M     | ⏸ pending |
-| 2.5 | [google-sheets-sync — sync_sheets полностью](stage-2.5-google-sheets-sync.md) | phase-1    | M     | ⏸ pending |
+| 2.4 | [ab-metrics — характеры из БД, funnel per-character](stage-2.4-ab-metrics.md) | 2.3        | M     | ✅ done |
+| 2.5 | [google-sheets-sync — sync_sheets полностью](stage-2.5-google-sheets-sync.md) | phase-1    | M     | ✅ done |
 | 2.6 | [verification — e2e фазы](stage-2.6-verification.md)                 | 2.1–2.5    | S     | ⏸ pending |
 
 S = до 1ч, M = 1–3ч, L = 3+ч.
