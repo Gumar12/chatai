@@ -221,18 +221,30 @@ async def call_llm(ctx: PipelineContext) -> LLMResponse:
         return ctx.llm_response
 
     # Phase B: финальный структурированный ответ — response_format БЕЗ tools.
-    # Передаём свободнотекстовый ответ Phase A как assistant-context, чтобы модель
-    # просто переоформила его в валидный JSON по схеме (parts + quick_replies + stage).
-    if response.parts and any(p.strip() for p in response.parts):
-        messages.append(
-            {
-                "role": "assistant",
-                "content": "\n".join(p for p in response.parts if p.strip()),
-            }
-        )
+    # Даём модели Phase A-ответ как user-инструкцию "переоформи в JSON, не меняй
+    # смысл". Иначе модель иногда генерировала новый ответ с нуля и теряла
+    # результаты tools / содержимое Phase A (см. stage-1.13 live QA после TASK-1).
+    phase_a_text = "\n".join(p for p in response.parts if p and p.strip()).strip()
+    if not phase_a_text:
+        phase_a_text = "Секунду, уточняю информацию."
+
+    format_messages = [
+        {"role": "system", "content": ctx.system_prompt},
+        *messages[1:],  # вся история + user + tool-results
+        {
+            "role": "user",
+            "content": (
+                "Оформи СЛЕДУЮЩИЙ свой ответ клиенту в JSON по схеме. "
+                "НЕ меняй смысл, цифры, факты; только структура (parts — раздели "
+                "на короткие сообщения; quick_replies — если уместны; "
+                "current_stage — определи по контексту):\n\n"
+                f"```\n{phase_a_text}\n```"
+            ),
+        },
+    ]
 
     final = await provider.generate(
-        messages=messages,
+        messages=format_messages,
         tools=None,
         response_format=LLM_RESPONSE_SCHEMA,
         config=config,

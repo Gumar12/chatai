@@ -79,6 +79,11 @@ async def test_phase_a_without_schema_phase_b_with_schema(monkeypatch, ctx):
     # Phase B: schema передана, tools нет
     assert provider.calls[1]["tools"] is None
     assert provider.calls[1]["response_format"] is llm_module.LLM_RESPONSE_SCHEMA
+    # Phase B: Phase A-ответ передан как user-инструкция, чтобы модель
+    # его переоформила, а не генерировала новый с нуля
+    last_msg = provider.calls[1]["messages"][-1]
+    assert last_msg["role"] == "user"
+    assert "ок подскажу" in last_msg["content"]
 
 
 async def test_tool_loop_executes_tools_then_final_structured(monkeypatch, ctx):
