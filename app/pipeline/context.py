@@ -53,7 +53,35 @@ _MSG_TOKEN_OVERHEAD = 10  # JSON envelope per message (role/content keys etc.)
 # ── system_prompt ───────────────────────────────────────────────────────
 
 
-def assemble_system_prompt(character: Character, rag_context: str) -> str:
+def _format_doctors_directory(doctors: list) -> str:
+    """Компактный список врачей с id и расписанием — передаётся в промпт.
+
+    Нужен чтобы LLM точно знал doctor_id для tool calls (BUG-009).
+    """
+    if not doctors:
+        return ""
+    lines = ["## Врачи клиники (используй точный doctor_id при вызове tools)"]
+    for d in doctors:
+        specs = ", ".join(d.specialties or []) or "—"
+        schedule = d.schedule or {}
+        schedule_parts = []
+        for wk in WEEKDAY_KEYS:
+            intervals = schedule.get(wk) or []
+            if not intervals:
+                continue
+            ranges = ",".join(f"{i['from']}-{i['to']}" for i in intervals if 'from' in i and 'to' in i)
+            if ranges:
+                schedule_parts.append(f"{wk}:{ranges}")
+        sched_str = "; ".join(schedule_parts) if schedule_parts else "не указано"
+        lines.append(f"- id={d.id} | {d.name} | специализация: {specs} | график: {sched_str}")
+    return "\n".join(lines)
+
+
+def assemble_system_prompt(
+    character: Character,
+    rag_context: str,
+    doctors: list | None = None,
+) -> str:
     parts: list[str] = [character.description]
 
     if character.personality:
@@ -62,6 +90,9 @@ def assemble_system_prompt(character: Character, rag_context: str) -> str:
         parts.append(f"## Ситуация\n{character.scenario}")
     if character.example_dialogue:
         parts.append(f"## Примеры диалогов\n{character.example_dialogue}")
+    doctors_block = _format_doctors_directory(doctors or [])
+    if doctors_block:
+        parts.append(doctors_block)
     if rag_context:
         parts.append(f"## Актуальные данные клиники\n{rag_context}")
     if character.post_history_instructions:
@@ -230,6 +261,7 @@ async def build_context(ctx: PipelineContext) -> PipelineContext:
         # order=desc + reverse — берём именно НОВЕЙШИЕ N сообщений,
         # потом восстанавливаем хронологический порядок для модели.
         recent = await get_messages(db, ctx.session_id, limit=20, order="desc")
+        active_doctors = await get_active_doctors(db)
     raw_history: list[Message] = list(reversed(recent))
 
     ctx.character = character
@@ -247,7 +279,7 @@ async def build_context(ctx: PipelineContext) -> PipelineContext:
     enc = _get_encoding(model)
 
     rag_context = ""
-    system_prompt = assemble_system_prompt(character, rag_context)
+    system_prompt = assemble_system_prompt(character, rag_context, doctors=active_doctors)
     system_tokens = len(enc.encode(system_prompt))
     note_tokens = len(enc.encode(ctx.authors_note))
     user_tokens = len(enc.encode(ctx.raw_text or ""))
@@ -274,7 +306,7 @@ async def build_context(ctx: PipelineContext) -> PipelineContext:
 
         if rag_context:
             ctx.rag_context = rag_context
-            system_prompt = assemble_system_prompt(character, rag_context)
+            system_prompt = assemble_system_prompt(character, rag_context, doctors=active_doctors)
             system_tokens = len(enc.encode(system_prompt))
             budget = (
                 max_context_tokens

@@ -55,6 +55,33 @@ def _within_hours(t: time_type, open_t: time_type, close_t: time_type) -> bool:
     return open_t <= t <= close_t
 
 
+_WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def _doctor_works_on(doctor, appt_date: date_type, appt_time: time_type) -> bool:
+    """Проверяет что у врача есть рабочий интервал на этот день недели, покрывающий время.
+
+    doctor.schedule — jsonb вида {"mon": [{"from": "09:00", "to": "18:00"}], ...}.
+    Если schedule пуст/None → считаем что врач работает (отсутствие ограничений).
+    """
+    schedule = getattr(doctor, "schedule", None)
+    if not isinstance(schedule, dict) or not schedule:
+        return True  # расписание не задано — считаем без ограничений (legacy/тесты)
+    day_key = _WEEKDAY_KEYS[appt_date.weekday()]
+    intervals = schedule.get(day_key)
+    if not intervals:
+        return False  # schedule задан, но этот день не указан → врач не работает
+    for interval in intervals:
+        try:
+            from_t = _parse_time(interval["from"])
+            to_t = _parse_time(interval["to"])
+        except (KeyError, ValueError):
+            continue
+        if _within_hours(appt_time, from_t, to_t):
+            return True
+    return False
+
+
 async def _suggest_nearest_free(
     db,
     doctor_id: int,
@@ -140,6 +167,16 @@ async def check_availability(
         if doctor is None or doctor.active is False:
             return {"available": False, "reason": "doctor_unavailable"}
 
+        # Проверяем рабочие часы КОНКРЕТНОГО врача (doctors.schedule), а не только
+        # часы клиники. BUG-010: иначе бронь к Ивановой на 19:00 в пятницу проходила,
+        # хотя она в пт работает только 09:00–14:00.
+        if not _doctor_works_on(doctor, appt_date, appt_time):
+            return {
+                "available": False,
+                "reason": "doctor_not_working",
+                "doctor_name": doctor.name,
+            }
+
         is_free = await db_ops.check_slot_available(db, doctor_id, appt_date, appt_time)
         if not is_free:
             nearest = await _suggest_nearest_free(
@@ -179,11 +216,18 @@ async def book_appointment(
 
     # Double-check availability (cheap pre-flight, surfaces clinic_closed/outside_hours nicely)
     pre = await check_availability(ctx, doctor_id=doctor_id, date=date, time=time)
-    if pre.get("available") is False and pre.get("reason") in {"clinic_closed", "outside_hours", "doctor_unavailable"}:
+    blocking_reasons = {"clinic_closed", "outside_hours", "doctor_unavailable", "doctor_not_working"}
+    if pre.get("available") is False and pre.get("reason") in blocking_reasons:
+        messages = {
+            "outside_hours": "Время вне рабочих часов клиники",
+            "doctor_not_working": f"{pre.get('doctor_name', 'Врач')} не работает в это время",
+            "clinic_closed": "Клиника закрыта в этот день",
+            "doctor_unavailable": "Врач недоступен",
+        }
         return {
             "success": False,
             "error": pre.get("reason"),
-            "message": "Время вне рабочих часов" if pre.get("reason") == "outside_hours" else "Запись недоступна",
+            "message": messages.get(pre.get("reason"), "Запись недоступна"),
         }
 
     effective_duration = duration_min or duration
