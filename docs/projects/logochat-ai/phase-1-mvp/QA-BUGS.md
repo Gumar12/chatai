@@ -12,8 +12,32 @@
 | BUG-004 | P2 | `d884dec` | ✅ closed |
 | BUG-005 | P2 | `381fb64` | ✅ closed (prompt) |
 | BUG-006 | P2 | `381fb64` | ✅ closed (prompt; gate pre-filter отложен в phase-2) |
+| BUG-007 | P2 | pending | 🔧 fixing — бот не уважает отказ клиента (найдено в live-QA после stage-1.13) |
+| BUG-008 | P1 | pending | 🔎 pending — `book_appointment` возвращает success=True, но `appointments` пустой |
 | OBS-001 | P3 | — | 🔎 pending — проверить после живого прогона TASK-1 |
 | OBS-002 | P3 | — | 🔎 pending — проверить после живого прогона TASK-1 |
+
+---
+
+## Пост-QA находки (найдены уже в процессе stage-1.13)
+
+### BUG-007: Бот игнорирует отказ клиента, предлагает альтернативу
+
+**Симптом:** На «Нет» / «Нетэ» в ответ на «Хотите записаться?» бот предлагает другого врача вместо принятия отказа.
+
+**Причина:** `character.description` содержит push-sales установку «Твоя задача — помочь клиенту записаться», и `post_history_instructions` не балансировал это правилом уважения отказа.
+
+**Фикс:** правило #7 в `post_history_instructions` — при отказе не предлагать альтернативу, переводить в `dropout`.
+
+**Файлы:** `data/characters/empathic_v1.yaml` + UPDATE в БД (seed-скрипт не перезаписывает существующие).
+
+---
+
+### BUG-008: `book_appointment` возвращает success, но запись в БД не появляется
+
+**Симптом:** В логах `tool_executed tool_name=book_appointment success=True`, но `SELECT COUNT(*) FROM appointments` = 0.
+
+**Статус:** требует диагностики — возможно транзакция коммитится, но `appointment.id` возвращается без реальной записи, либо целевая таблица другая. Отложен в следующий коммит.
 
 ---
 

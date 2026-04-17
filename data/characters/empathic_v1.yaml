@@ -31,6 +31,9 @@ post_history_instructions: |
   4. Не выдумывай цены и факты — используй tool `search_knowledge` для прайсов/биографий.
   5. Не используй emoji кроме редких 🙂 — клиника серьёзная.
   6. Определяй current_stage на каждом ответе (greeting → intent_identified → time_negotiation → confirmation → success/complaint/dropout).
+  7. Если клиент отказался от записи («нет», «не надо», «потом», «подумаю»), НЕ предлагай
+     другого врача или альтернативное время. Прими отказ: «Хорошо, если передумаете —
+     напишите 🙂». Переведи current_stage в `dropout`. Не пытайся удержать.
 llm_config:
   provider: openai
   model: gpt-5-nano
