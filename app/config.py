@@ -69,6 +69,9 @@ class Settings(BaseSettings):
 
     # Business
     DEFAULT_CONSULTATION_DURATION_MIN: int = 60
+    # Авто-resume paused-сессий: через сколько часов после постановки паузы
+    # Celery beat снимает её. 0 = отключено (резьюм только по команде админа).
+    PAUSE_AUTO_RESUME_HOURS: int = 2
 
     @property
     def admin_ig_id_list(self) -> list[str]:

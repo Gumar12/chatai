@@ -18,6 +18,7 @@ celery_app = Celery(
         "app.tasks.shadow",
         "app.tasks.sync_sheets",
         "app.tasks.poll_instagram",
+        "app.tasks.auto_resume",
     ],
 )
 
@@ -48,6 +49,10 @@ celery_app.conf.update(
         "poll-instagram-dm": {
             "task": "poll_instagram_dm",
             "schedule": float(os.environ.get("IG_POLL_INTERVAL", 10)),
+        },
+        "auto_resume_paused_every_10min": {
+            "task": "app.tasks.auto_resume.auto_resume_paused_sessions",
+            "schedule": crontab(minute="*/10"),
         },
     },
 )
