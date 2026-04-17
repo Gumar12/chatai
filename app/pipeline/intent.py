@@ -3,11 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from redis.exceptions import RedisError
-
-from app.cache.redis import get_redis
 from app.config import get_settings
-from app.db.operations import insert_funnel_event, update_session
+from app.db.operations import insert_funnel_event
 from app.db.session import get_db_session
 from app.logging import get_logger
 from app.notifications import alert_admin
@@ -82,20 +79,16 @@ async def escalate_to_admin(
     settings = get_settings()
 
     # 1. Замолкаем (current_stage не трогаем — CHECK-констрейнт запрещает "escalated")
+    from app.pipeline.gate import set_session_pause  # lazy: avoid circular import
+
     async with get_db_session() as db:
-        await update_session(db, ctx.session_id, bot_status="paused")
         await insert_funnel_event(
             db,
             ctx.session_id,
             "escalated",
             metadata={"reason": reason, "urgency": urgency},
         )
-
-    try:
-        redis = get_redis()
-        await redis.setex(f"session:paused:{ctx.session_id}", 3600, "1")
-    except RedisError as e:
-        log.warning("redis_set_paused_failed", error=str(e))
+    await set_session_pause(ctx.session_id, paused=True)
 
     # 2. Короткое сообщение клиенту
     try:

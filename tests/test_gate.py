@@ -103,3 +103,34 @@ async def test_regular_message_not_a_command(monkeypatch, fake_redis):
         text="привет", session_id=1, sender_ig_id="admin_ig_id_1"
     )
     assert result is None
+
+
+async def test_resume_targeted_admin_clears_pause(monkeypatch, fake_redis, mock_db_session):
+    """/resume <id> от админа снимает паузу с конкретной сессии (BUG-004)."""
+    await fake_redis.setex("session:paused:55", 3600, "1")
+    updates: list[tuple[int, dict]] = []
+
+    async def fake_update(_db, session_id, **fields):
+        updates.append((session_id, fields))
+
+    monkeypatch.setattr(gate, "update_session", fake_update)
+
+    result = await gate.check_bot_commands(
+        text="/resume 55", session_id=1, sender_ig_id="admin_ig_id_1"
+    )
+
+    assert result == "resume"
+    assert updates == [(55, {"bot_status": "active"})]
+    assert await fake_redis.exists("session:paused:55") == 0
+
+
+async def test_resume_non_admin_ignored(monkeypatch, fake_redis):
+    async def fake_update(*_a, **_kw):
+        raise AssertionError("update_session should not be called")
+
+    monkeypatch.setattr(gate, "update_session", fake_update)
+
+    result = await gate.check_bot_commands(
+        text="/resume 55", session_id=1, sender_ig_id="random_user"
+    )
+    assert result is None

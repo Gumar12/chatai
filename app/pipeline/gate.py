@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.cache.redis import get_redis
 from app.config import get_settings
-from app.db.models import Character
+from app.db.models import Character, ChatSession
 from app.db.operations import (
     get_or_create_session,
     get_session_by_ig_user,
@@ -83,53 +83,90 @@ async def _handle_echo(recipient_ig_id: str) -> None:
         if not session:
             log.info("echo_but_no_session", ig_user_id=recipient_ig_id)
             return
-        await update_session(db, session.id, bot_status="paused")
-
-    try:
-        redis = get_redis()
-        await redis.setex(f"session:paused:{session.id}", 3600, "1")
-    except RedisError as e:
-        log.warning("redis_pause_set_failed", error=str(e))
+    await set_session_pause(session.id, paused=True)
     log.info("session_paused_by_admin_echo", session_id=session.id)
 
 
-# ─── /bot on | off | status ────────────────────────────────────────────
+# ─── helpers: sync pause/resume БД + Redis ─────────────────────────────
+
+
+async def set_session_pause(session_id: int, paused: bool) -> None:
+    """Атомарно обновляет bot_status в БД и Redis-ключ session:paused:{id}.
+
+    Используется эскалацией и командами /bot on|off, /resume — чтобы пауза
+    не рассинхронизировалась между двумя источниками (см. BUG-004).
+    """
+    new_status = "paused" if paused else "active"
+    async with get_db_session() as db:
+        await update_session(db, session_id, bot_status=new_status)
+    try:
+        redis = get_redis()
+        if paused:
+            await redis.setex(f"session:paused:{session_id}", 3600, "1")
+        else:
+            await redis.delete(f"session:paused:{session_id}")
+    except RedisError as e:
+        log.warning("redis_pause_sync_failed", error=str(e), paused=paused)
+
+
+# ─── /bot on | off | status, /resume ───────────────────────────────────
 
 
 async def check_bot_commands(
     text: str, session_id: int, sender_ig_id: str
 ) -> Optional[str]:
-    """Парсит /bot on|off|status. Только для админов. Возвращает 'pause'/'resume'/'status'/None."""
+    """Парсит команды админа. Возвращает 'pause'/'resume'/'status'/None.
+
+    /bot off            — ставит паузу на ТЕКУЩУЮ сессию (где пришла команда)
+    /bot on             — снимает паузу с текущей сессии
+    /bot status         — статус текущей
+    /resume <id>        — снимает паузу с сессии <id> (для разблокировки чужих
+                          сессий из личного чата админа с ботом — нужен после
+                          эскалации по intent=urgent)
+    /resume             — снимает паузу со ВСЕХ paused сессий (batch)
+    """
     settings = get_settings()
     if sender_ig_id not in settings.admin_ig_id_list:
         return None
 
-    cmd = (text or "").strip().lower()
-    if cmd == "/bot off":
-        async with get_db_session() as db:
-            await update_session(db, session_id, bot_status="paused")
-        try:
-            redis = get_redis()
-            await redis.setex(f"session:paused:{session_id}", 3600, "1")
-        except RedisError as e:
-            log.warning("redis_pause_set_failed", error=str(e))
+    cmd = (text or "").strip()
+    cmd_lower = cmd.lower()
+
+    if cmd_lower == "/bot off":
+        await set_session_pause(session_id, paused=True)
         log.info("bot_command_pause", session_id=session_id)
         return "pause"
 
-    if cmd == "/bot on":
-        async with get_db_session() as db:
-            await update_session(db, session_id, bot_status="active")
-        try:
-            redis = get_redis()
-            await redis.delete(f"session:paused:{session_id}")
-        except RedisError as e:
-            log.warning("redis_pause_clear_failed", error=str(e))
+    if cmd_lower == "/bot on":
+        await set_session_pause(session_id, paused=False)
         log.info("bot_command_resume", session_id=session_id)
         return "resume"
 
-    if cmd == "/bot status":
+    if cmd_lower == "/bot status":
         log.info("bot_command_status", session_id=session_id)
         return "status"
+
+    if cmd_lower.startswith("/resume"):
+        parts = cmd.split()
+        if len(parts) == 1:
+            # /resume без аргумента — batch-unpause
+            async with get_db_session() as db:
+                result = await db.execute(
+                    select(ChatSession.id).where(ChatSession.bot_status == "paused")
+                )
+                ids = [r[0] for r in result.all()]
+            for sid in ids:
+                await set_session_pause(sid, paused=False)
+            log.info("bot_command_resume_all", count=len(ids), admin=sender_ig_id)
+            return "resume"
+        try:
+            target_id = int(parts[1])
+        except ValueError:
+            log.warning("bot_command_resume_invalid_id", raw=parts[1])
+            return None
+        await set_session_pause(target_id, paused=False)
+        log.info("bot_command_resume_targeted", session_id=target_id, admin=sender_ig_id)
+        return "resume"
 
     return None
 
