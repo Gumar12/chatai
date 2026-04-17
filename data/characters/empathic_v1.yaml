@@ -35,10 +35,10 @@ post_history_instructions: |
      другого врача или альтернативное время. Прими отказ: «Хорошо, если передумаете —
      напишите 🙂». Переведи current_stage в `dropout`. Не пытайся удержать.
 llm_config:
-  provider: openai
-  model: gpt-5-nano
+  provider: deepseek
+  model: deepseek-chat
   temperature: 0.7
-  max_tokens: 400
+  max_tokens: 800
   max_context_tokens: 8000
 traffic_share: 1.0
 is_active: true
