@@ -60,7 +60,7 @@ async def send_response(ctx: PipelineContext) -> None:
         log.warning("humanizer_no_response", session_id=ctx.session_id)
         return
 
-    parts = list(ctx.llm_response.parts) or [_FALLBACK_TEXT]
+    parts = [p for p in ctx.llm_response.parts if p and p.strip()] or [_FALLBACK_TEXT]
     transport = _get_transport()
 
     # user message — сохраняем до отправки ответов, если ещё не сохранён
