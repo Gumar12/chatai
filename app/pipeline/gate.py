@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import random
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -14,6 +13,7 @@ from app.db.operations import (
     get_or_create_session,
     get_session_by_ig_user,
     insert_webhook_if_new,
+    list_active_characters,
     update_session,
     upsert_user,
 )
@@ -44,34 +44,52 @@ async def is_duplicate(mid: str) -> bool:
         return not inserted
 
 
-# ─── Character selection ───────────────────────────────────────────────
+# ─── Character selection (A/B, детерминированный по user_id) ───────────
 
 
-async def pick_character_by_traffic_share() -> Optional[Character]:
-    """Weighted random по активным не-shadow персонажам."""
-    async with get_db_session() as db:
-        result = await db.execute(
-            select(Character).where(
-                Character.is_active == True,  # noqa: E712
-                Character.is_shadow == False,  # noqa: E712
-            )
-        )
-        characters = list(result.scalars().all())
+def _character_weight(c: Character) -> int:
+    """traffic_share NUMERIC(3,2) → integer weight units.
 
-    if not characters:
+    Schema.md канон: traffic_share — это вес A/B (stage 2.4). Два знака
+    после запятой → множитель 100 даёт точные целочисленные веса, что
+    гарантирует стабильный bucket (user_id % total) без float-дрейфа.
+    Минимум 1 — чтобы character с traffic_share=0 всё-таки попал в
+    выборку, если он активен (иначе пришлось бы трактовать 0 как
+    неявный is_active=false, что уведёт от канона schema.md).
+    """
+    return max(1, int(round(float(c.traffic_share or 0) * 100)))
+
+
+def pick_character_deterministic(
+    user_id: int, characters: list[Character]
+) -> Optional[Character]:
+    """Чистая функция: detergminированный weighted pick по user_id.
+
+    Один user_id → один и тот же character (пока список активных/веса
+    не меняются). Вынесено как pure-function для юнит-тестов без БД.
+    """
+    active = sorted(
+        [c for c in characters if c.is_active and not c.is_shadow],
+        key=lambda x: x.id,
+    )
+    if not active:
         return None
-
-    total = sum(float(c.traffic_share or 0) for c in characters)
-    if total <= 0:
-        return characters[0]
-
-    r = random.uniform(0, total)
-    accum = 0.0
-    for c in characters:
-        accum += float(c.traffic_share or 0)
-        if r <= accum:
+    weights = [_character_weight(c) for c in active]
+    total = sum(weights)
+    bucket = user_id % total
+    cumulative = 0
+    for c, w in zip(active, weights):
+        cumulative += w
+        if bucket < cumulative:
             return c
-    return characters[-1]
+    return active[-1]
+
+
+async def select_character_for_user(user_id: int) -> Optional[Character]:
+    """Stable A/B: возвращает тот же character для user_id до смены весов."""
+    async with get_db_session() as db:
+        characters = await list_active_characters(db)
+    return pick_character_deterministic(user_id, characters)
 
 
 # ─── Echo (админ перехватил) ───────────────────────────────────────────
@@ -230,9 +248,11 @@ async def process_event(event: MessagingEvent) -> Optional[PipelineContext]:
         user = await upsert_user(db, event.sender.id, metadata=metadata)
         session_orm = await get_or_create_session(db, user.id, with_character=False)
 
-    # 5b. Character selection — weighted random, если ещё не назначен
+    # 5b. Character selection — A/B stable bucket по user_id, если ещё не назначен.
+    # Sticky: character_id сохраняется в chat_sessions и больше не пересчитывается,
+    # даже если traffic_share/is_active у characters изменятся в середине диалога.
     if not session_orm.character_id:
-        character = await pick_character_by_traffic_share()
+        character = await select_character_for_user(user.id)
         if character is None:
             log.error("no_active_characters", session_id=session_orm.id)
             return None

@@ -152,6 +152,16 @@ async def load_character(session: AsyncSession, character_id: int) -> Character:
     return character
 
 
+async def get_character_by_id(
+    session: AsyncSession, character_id: int
+) -> Character | None:
+    """None-safe вариант load_character (stage 2.4)."""
+    result = await session.execute(
+        select(Character).where(Character.id == character_id)
+    )
+    return result.scalar_one_or_none()
+
+
 async def get_active_characters(
     session: AsyncSession, is_shadow: bool = False
 ) -> list[Character]:
@@ -162,6 +172,11 @@ async def get_active_characters(
         )
     )
     return list(result.scalars().all())
+
+
+async def list_active_characters(session: AsyncSession) -> list[Character]:
+    """Активные не-shadow characters — источник для A/B bucket (stage 2.4)."""
+    return await get_active_characters(session, is_shadow=False)
 
 
 async def get_shadow_character(session: AsyncSession) -> Character | None:
