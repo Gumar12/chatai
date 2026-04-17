@@ -208,6 +208,17 @@ async def book_appointment(
 ) -> dict:
     appt_date = _parse_date(date)
     appt_time = _parse_time(time)
+    if ctx.dry_run:
+        # Shadow-mode: не создаём реальную запись, возвращаем мок-результат.
+        return {
+            "success": True,
+            "appointment_id": "dry-run-mock",
+            "doctor_name": None,
+            "date": appt_date.isoformat(),
+            "time": appt_time.strftime("%H:%M"),
+            "duration": duration_min or duration or 60,
+            "dry_run": True,
+        }
     # user_id всегда из контекста: LLM не знает реальный ID и раньше галлюцинировал
     # его → FK violation → IntegrityError → ложный "slot_taken" (BUG-008).
     effective_user_id = ctx.user_id
@@ -273,6 +284,10 @@ async def log_complaint(
 ) -> dict:
     if ctx.session_id is None or ctx.user_id is None:
         return {"logged": False, "error": "session_unknown"}
+
+    if ctx.dry_run:
+        # Shadow-mode: не создаём жалобу и не переводим сессию в complaint.
+        return {"logged": True, "complaint_id": "dry-run-mock", "dry_run": True}
 
     async with get_db_session() as db:
         complaint = await db_ops.insert_complaint(

@@ -19,6 +19,7 @@ from app.db.models import (
     FunnelEvent,
     Message,
     ProcessedWebhook,
+    ShadowEvaluation,
     User,
 )
 
@@ -161,6 +162,40 @@ async def get_active_characters(
         )
     )
     return list(result.scalars().all())
+
+
+async def get_shadow_character(session: AsyncSession) -> Character | None:
+    """Первый активный shadow-персонаж (для параллельной оценки)."""
+    result = await session.execute(
+        select(Character).where(
+            Character.is_active == True,  # noqa: E712
+            Character.is_shadow == True,  # noqa: E712
+        ).limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+async def insert_shadow_evaluation(
+    session: AsyncSession,
+    session_id: int,
+    user_message: str,
+    primary_character_id: int | None,
+    primary_response: dict,
+    shadow_character_id: int | None,
+    shadow_response: dict,
+) -> ShadowEvaluation:
+    row = ShadowEvaluation(
+        session_id=session_id,
+        user_message=user_message,
+        primary_character_id=primary_character_id,
+        primary_response=primary_response,
+        shadow_character_id=shadow_character_id,
+        shadow_response=shadow_response,
+    )
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row
 
 
 # ── Messages ───────────────────────────────────────────────────────────

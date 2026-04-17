@@ -126,6 +126,8 @@ class PipelineContext(BaseModel):
 
     skip_rag: bool = False
     skip_authors_note: bool = False
+    # shadow-mode: tools не должны писать в БД / менять состояние сессии.
+    dry_run: bool = False
 
     started_at: datetime
     webhook_payload: Optional[dict] = None

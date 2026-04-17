@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str = ""
     DEEPSEEK_API_KEY: str = ""
     DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
+
+    # Shadow mode (stage 2.3) — параллельный прогон shadow-персонажа в evaluations.
+    SHADOW_ENABLED: bool = True
     INTENT_CLASSIFIER_MODEL: str = "gpt-5-nano"
     INTENT_CLASSIFIER_ENABLED: bool = True
     INTENT_CONFIDENCE_THRESHOLD: float = 0.7

@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.cache.redis import close_redis, init_redis
 from app.db import operations as db_ops
-from app.db.models import Character, User
+from app.db.models import User
 from app.db.session import dispose_engine, get_db_session, init_engine
 from app.logging import get_logger, setup_logging
 from app.pipeline import context as ctx_module
@@ -15,13 +15,12 @@ from app.pipeline import humanizer, llm
 from app.pipeline import logger as funnel_logger
 from app.pipeline import debounce, scheduler
 from app.pipeline.providers import RetryableError
+from app.pipeline.shadow import enqueue_shadow
 from app.pipeline.types import PipelineContext, SessionState
 from app.tasks.celery_app import celery_app
 
 setup_logging()
 log = get_logger(__name__)
-
-_SHADOW_TASK_NAME = "app.tasks.shadow.run_shadow"
 
 
 async def _load_session_state(session_id: int) -> SessionState | None:
@@ -48,6 +47,7 @@ def _build_ctx(
     return PipelineContext(
         ig_user_id=ig_user_id,
         ig_message_id=ig_message_id,
+        sender_id=ig_user_id,
         user_id=session.user_id,
         session_id=session.id,
         session=session,
@@ -56,36 +56,12 @@ def _build_ctx(
     )
 
 
-async def _fork_shadow(ctx: PipelineContext) -> None:
-    """Найти shadow-персонажа и поставить задачу run_shadow. Не блокирует."""
-    if ctx.llm_response is None or ctx.session_id is None:
-        return
-    async with get_db_session() as db:
-        result = await db.execute(
-            select(Character).where(
-                Character.is_active == True,  # noqa: E712
-                Character.is_shadow == True,  # noqa: E712
-            )
-        )
-        shadow_char = result.scalars().first()
-    if shadow_char is None:
-        return
-    celery_app.send_task(
-        _SHADOW_TASK_NAME,
-        args=[
-            ctx.session_id,
-            ctx.raw_text,
-            ctx.llm_response.model_dump(),
-            shadow_char.id,
-        ],
-    )
-
-
 async def _run_pipeline(ctx: PipelineContext) -> None:
     await ctx_module.build_context(ctx)
     await llm.call_llm(ctx)
     try:
-        await _fork_shadow(ctx)
+        if ctx.llm_response is not None:
+            await enqueue_shadow(ctx, ctx.llm_response)
     except Exception as e:
         log.warning(
             "shadow_fork_failed", session_id=ctx.session_id, error=str(e)
@@ -171,10 +147,36 @@ async def _process_hot_lead_async(session_id: int, raw_text: str) -> None:
     await _run_pipeline(ctx)
 
 
+def _ensure_transport() -> None:
+    """Инициализирует transport в FastAPI app.state для Celery worker."""
+    from app.main import app as fastapi_app
+
+    if hasattr(fastapi_app.state, "transport"):
+        return
+    from app.config import get_settings
+    settings = get_settings()
+    if settings.MESSENGER_TYPE == "telegram":
+        from app.messenger import TelegramTransport
+        fastapi_app.state.transport = TelegramTransport(settings.TELEGRAM_BOT_TOKEN)
+    elif settings.MESSENGER_TYPE == "instagram_private":
+        from app.messenger import InstagrapiTransport
+        fastapi_app.state.transport = InstagrapiTransport(
+            username=settings.IG_USERNAME,
+            password=settings.IG_PASSWORD,
+            session_path=settings.IG_SESSION_PATH,
+        )
+    else:
+        from app.messenger import InstagramOfficialTransport
+        fastapi_app.state.transport = InstagramOfficialTransport(
+            settings.META_PAGE_ACCESS_TOKEN, settings.META_API_VERSION
+        )
+
+
 def _run_with_engine(coro_factory) -> None:
     async def run():
         init_engine()
         await init_redis()
+        _ensure_transport()
         try:
             await coro_factory()
         finally:
