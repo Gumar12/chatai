@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import (
+    AdminAlert,
     Appointment,
     Character,
     ChatSession,
@@ -339,6 +340,22 @@ async def insert_complaint(
     await session.commit()
     await session.refresh(complaint)
     return complaint
+
+
+# ── Admin alerts ───────────────────────────────────────────────────────
+
+
+async def insert_admin_alert(
+    session: AsyncSession,
+    session_id: int | None,
+    reason: str,
+    excerpt: str | None = None,
+) -> AdminAlert:
+    alert = AdminAlert(session_id=session_id, reason=reason, excerpt=excerpt)
+    session.add(alert)
+    await session.commit()
+    await session.refresh(alert)
+    return alert
 
 
 # ── Clinic schedule ────────────────────────────────────────────────────

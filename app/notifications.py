@@ -3,9 +3,33 @@ from __future__ import annotations
 import httpx
 
 from app.config import get_settings
+from app.db.operations import insert_admin_alert
+from app.db.session import get_db_session
 from app.logging import get_logger
 
 log = get_logger(__name__)
+
+
+async def record_admin_alert(
+    session_id: int | None, reason: str, excerpt: str | None = None
+) -> None:
+    """MVP: пишем алерт в БД + WARNING-лог. Telegram/email — опционально отдельно."""
+    try:
+        async with get_db_session() as db:
+            await insert_admin_alert(db, session_id, reason, excerpt)
+    except Exception as e:
+        log.error("admin_alert_db_insert_failed", error=str(e))
+    log.warning(
+        "admin_alert",
+        session_id=session_id,
+        reason=reason,
+        excerpt=(excerpt or "")[:200],
+    )
+    settings = get_settings()
+    admin_email = getattr(settings, "ADMIN_ALERT_EMAIL", "") or settings.ADMIN_EMAIL
+    if admin_email:
+        # Email-отправка опциональна: фактическую интеграцию оставляем на будущее.
+        log.info("admin_alert_email_stub", to=admin_email, reason=reason)
 
 
 def _format_context(context: dict) -> str:

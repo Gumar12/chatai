@@ -30,7 +30,7 @@ class LLMConfig(BaseModel):
     provider: Literal["openai", "anthropic", "deepseek"]
     model: str
     temperature: float = 0.7
-    max_tokens: int = 1000
+    max_tokens: int = 2000
     max_context_tokens: int = 8000
 
 
@@ -109,6 +109,9 @@ class PipelineContext(BaseModel):
     quick_reply_payload: Optional[str] = None
 
     intent: Optional[IntentResult] = None
+    intent_label: Optional[str] = None
+    intent_confidence: Optional[float] = None
+    escalated: bool = False
 
     # Заполняется в stage 1.4 (context.py)
     character: Optional[Any] = None

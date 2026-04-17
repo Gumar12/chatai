@@ -251,10 +251,7 @@ async def process_event(event: MessagingEvent) -> Optional[PipelineContext]:
         log.info("session_paused_gate_returns_none", session_id=session_orm.id)
         return None
 
-    # 8. Intent classification (phase-1: keyword-only)
-    intent_result: IntentResult = intent.classify_intent(text)
-
-    # 9. Сборка PipelineContext
+    # 8. Сборка PipelineContext (без intent — классификатор заполнит).
     ctx = PipelineContext(
         ig_user_id=event.sender.id,
         ig_message_id=mid,
@@ -266,26 +263,27 @@ async def process_event(event: MessagingEvent) -> Optional[PipelineContext]:
         raw_text=text,
         referral=referral,
         quick_reply_payload=quick_reply_payload,
-        intent=intent_result,
         started_at=datetime.now(timezone.utc),
     )
+
+    # 9. Intent classification (keyword + LLM). Эскалация hot_lead/urgent —
+    # внутри classify_intent через ctx.escalated.
+    intent_result: IntentResult = await intent.classify_intent(ctx)
+    ctx.intent = intent_result
 
     log.info(
         "intent_classified",
         session_id=ctx.session_id,
         intent=intent_result.intent,
+        intent_label=ctx.intent_label,
         source=intent_result.source,
         reason=intent_result.reason,
+        escalated=ctx.escalated,
     )
 
-    # 10. Ветвление по intent
-    if intent_result.intent == "urgent":
-        await intent.escalate_to_admin(
-            ctx, reason=intent_result.reason, urgency="urgent"
-        )
+    # 10. Escalated → pipeline останавливается.
+    if ctx.escalated:
         return None
 
-    # Phase-1: hot_lead / spam / off_topic / normal идут через общий debounce.
-    # Отдельный high-priority path для hot_lead — phase-2 (ADR-008).
     await debounce.enqueue(ctx)
     return ctx

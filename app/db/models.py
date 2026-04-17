@@ -235,6 +235,28 @@ class Service(Base):
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), server_default=text("NOW()"))
 
 
+class AdminAlert(Base):
+    __tablename__ = "admin_alerts"
+    __table_args__ = (
+        Index("idx_admin_alerts_session", "session_id", "created_at"),
+        Index(
+            "idx_admin_alerts_unacknowledged",
+            "created_at",
+            postgresql_where=text("acknowledged = false"),
+        ),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[int | None] = mapped_column(
+        BIGINT, ForeignKey("chat_sessions.id", ondelete="CASCADE")
+    )
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    excerpt: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=text("NOW()")
+    )
+    acknowledged: Mapped[bool | None] = mapped_column(Boolean, server_default=text("false"))
+
+
 class ProcessedWebhook(Base):
     __tablename__ = "processed_webhooks"
     message_id: Mapped[str] = mapped_column(String(128), primary_key=True)
