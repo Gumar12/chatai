@@ -35,17 +35,22 @@ TOOLS: list[dict] = [
         "type": "function",
         "function": {
             "name": "book_appointment",
-            "description": "Записать клиента на приём (после подтверждения)",
+            "description": (
+                "Записать клиента на приём (после подтверждения). "
+                "user_id определяется сервером автоматически, НЕ передавай его."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "user_id": {"type": "integer"},
                     "doctor_id": {"type": "integer"},
-                    "date": {"type": "string"},
-                    "time": {"type": "string"},
+                    "date": {"type": "string", "format": "date"},
+                    "time": {
+                        "type": "string",
+                        "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$",
+                    },
                     "duration_min": {"type": "integer"},
                 },
-                "required": ["user_id", "doctor_id", "date", "time"],
+                "required": ["doctor_id", "date", "time"],
             },
         },
     },

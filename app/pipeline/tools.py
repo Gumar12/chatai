@@ -164,14 +164,16 @@ async def book_appointment(
     doctor_id: int,
     date: str,
     time: str,
-    user_id: int | None = None,
+    user_id: int | None = None,  # игнорируется, оставлено для совместимости со старой схемой
     duration_min: int | None = None,
     duration: int | None = None,
     **_: Any,
 ) -> dict:
     appt_date = _parse_date(date)
     appt_time = _parse_time(time)
-    effective_user_id = user_id if user_id is not None else ctx.user_id
+    # user_id всегда из контекста: LLM не знает реальный ID и раньше галлюцинировал
+    # его → FK violation → IntegrityError → ложный "slot_taken" (BUG-008).
+    effective_user_id = ctx.user_id
     if effective_user_id is None:
         return {"success": False, "error": "user_unknown", "message": "Не удалось определить пользователя"}
 
@@ -312,6 +314,8 @@ async def execute(call: ToolCall, ctx: PipelineContext) -> ToolResult:
             session_id=ctx.session_id,
             duration_ms=duration_ms,
             success=True,
+            args=call.arguments,
+            result=result_dict,
         )
         return ToolResult(call_id=call.call_id, name=call.name, result=result_dict)
     except Exception as e:

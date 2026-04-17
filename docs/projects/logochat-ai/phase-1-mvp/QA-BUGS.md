@@ -12,8 +12,8 @@
 | BUG-004 | P2 | `d884dec` | ✅ closed |
 | BUG-005 | P2 | `381fb64` | ✅ closed (prompt) |
 | BUG-006 | P2 | `381fb64` | ✅ closed (prompt; gate pre-filter отложен в phase-2) |
-| BUG-007 | P2 | pending | 🔧 fixing — бот не уважает отказ клиента (найдено в live-QA после stage-1.13) |
-| BUG-008 | P1 | pending | 🔎 pending — `book_appointment` возвращает success=True, но `appointments` пустой |
+| BUG-007 | P2 | `a225b2a` | ✅ closed (prompt rule 7) |
+| BUG-008 | P1 | pending | 🔧 fixed (pending commit) — `user_id` в required → галлюцинация → FK violation |
 | OBS-001 | P3 | — | 🔎 pending — проверить после живого прогона TASK-1 |
 | OBS-002 | P3 | — | 🔎 pending — проверить после живого прогона TASK-1 |
 
