@@ -19,8 +19,10 @@ class TelegramTransport(MessengerTransport):
 
     def __init__(self, bot_token: str):
         self.base_url = f"https://api.telegram.org/bot{bot_token}"
-        self.client = httpx.AsyncClient(timeout=15.0)
         self._token_set = bool(bot_token)
+        # HTTP-клиент создаём per-request в _post() — persistent AsyncClient
+        # привязывается к event loop создателя (FastAPI lifespan) и в celery
+        # prefork-воркере падает с 'Event loop is closed'. См. BUG-002.
 
     @property
     def transport_name(self) -> str:
@@ -66,7 +68,8 @@ class TelegramTransport(MessengerTransport):
         })
 
     async def close(self) -> None:
-        await self.client.aclose()
+        # HTTP-клиент создаётся per-request и закрывается автоматически.
+        return None
 
     async def answer_callback_query(self, callback_query_id: str) -> dict:
         """POST /answerCallbackQuery — убирает loading-спиннер на кнопке."""
@@ -78,9 +81,8 @@ class TelegramTransport(MessengerTransport):
         if not self._token_set:
             log.warning("telegram_send_skipped", reason="no bot token", method=method)
             return {}
-        resp = await self.client.post(
-            f"{self.base_url}/{method}", json=payload
-        )
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(f"{self.base_url}/{method}", json=payload)
         data = resp.json()
         if not data.get("ok"):
             log.error("telegram_api_error", method=method, response=data)
