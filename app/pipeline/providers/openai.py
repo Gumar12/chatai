@@ -51,15 +51,18 @@ class OpenAIProvider(LLMProvider):
         started = time.perf_counter()
 
         try:
-            resp = await client.chat.completions.create(
+            kwargs: dict = dict(
                 model=config.model,
                 messages=messages,
                 tools=tools,
                 tool_choice="auto" if tools else None,
                 response_format=response_format,
-                temperature=config.temperature,
-                max_tokens=config.max_tokens,
+                max_completion_tokens=config.max_tokens,
             )
+            # gpt-5-nano и другие nano-модели поддерживают только temperature=1
+            if "nano" not in config.model:
+                kwargs["temperature"] = config.temperature
+            resp = await client.chat.completions.create(**kwargs)
         except APITimeoutError as e:
             raise RetryableError("openai_timeout") from e
         except RateLimitError as e:
@@ -104,11 +107,33 @@ class OpenAIProvider(LLMProvider):
                 tool_calls=tool_calls,
             )
 
+        # Structured Output: SDK может вернуть parsed объект или content-строку
+        parsed_obj = getattr(message, "parsed", None)
+        refusal = getattr(message, "refusal", None)
         content = message.content or ""
+        log.info(
+            "openai_response_debug",
+            has_parsed=parsed_obj is not None,
+            has_refusal=refusal is not None,
+            content_len=len(content),
+            content_preview=content[:200] if content else "(empty)",
+            finish_reason=choice.finish_reason,
+        )
         try:
+            if parsed_obj is not None:
+                # SDK уже распарсил — может быть dict или pydantic-объект
+                data = parsed_obj if isinstance(parsed_obj, dict) else parsed_obj.__dict__
+                return LLMResponse.model_validate(data)
             parsed = json.loads(content)
             return LLMResponse.model_validate(parsed)
         except (json.JSONDecodeError, ValueError) as e:
+            # response_format не передавался (Phase A tool-loop) → content это свободный
+                # текст, а не JSON. Оборачиваем как есть.
+            if response_format is None and content.strip():
+                return LLMResponse(
+                    parts=[content.strip()],
+                    current_stage="greeting",
+                )
             log.warning(
                 "openai_response_parse_failed",
                 error=str(e),

@@ -102,16 +102,21 @@ LLM_RESPONSE_SCHEMA: dict = {
                     "maxItems": 5,
                 },
                 "quick_replies": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "title": {"type": "string", "maxLength": 20},
-                            "payload": {"type": "string", "maxLength": 1000},
+                    "anyOf": [
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "title": {"type": "string", "maxLength": 20},
+                                    "payload": {"type": "string", "maxLength": 1000},
+                                },
+                                "required": ["title", "payload"],
+                                "additionalProperties": False,
+                            },
                         },
-                        "required": ["title", "payload"],
-                        "additionalProperties": False,
-                    },
+                        {"type": "null"},
+                    ],
                 },
                 "current_stage": {
                     "type": "string",
@@ -126,7 +131,7 @@ LLM_RESPONSE_SCHEMA: dict = {
                     ],
                 },
             },
-            "required": ["parts", "current_stage"],
+            "required": ["parts", "quick_replies", "current_stage"],
             "additionalProperties": False,
         },
     },
@@ -173,10 +178,13 @@ async def call_llm(ctx: PipelineContext) -> LLMResponse:
     ) + (ctx.raw_text or "")
     messages.append({"role": "user", "content": user_content})
 
+    # Phase A: tool loop — tools БЕЗ response_format.
+    # OpenAI игнорирует tools, если передан json_schema одновременно с tools.
+    # Поэтому сначала даём модели возможность звать функции в свободной форме.
     response = await provider.generate(
         messages=messages,
         tools=TOOLS,
-        response_format=LLM_RESPONSE_SCHEMA,
+        response_format=None,
         config=config,
     )
 
@@ -196,7 +204,7 @@ async def call_llm(ctx: PipelineContext) -> LLMResponse:
         response = await provider.generate(
             messages=messages,
             tools=TOOLS,
-            response_format=LLM_RESPONSE_SCHEMA,
+            response_format=None,
             config=config,
         )
 
@@ -206,6 +214,29 @@ async def call_llm(ctx: PipelineContext) -> LLMResponse:
             session_id=ctx.session_id,
             iterations=iteration,
         )
+        ctx.llm_response = LLMResponse(
+            parts=["Секунду, уточняю информацию."],
+            current_stage="greeting",
+        )
+        return ctx.llm_response
 
-    ctx.llm_response = response
-    return response
+    # Phase B: финальный структурированный ответ — response_format БЕЗ tools.
+    # Передаём свободнотекстовый ответ Phase A как assistant-context, чтобы модель
+    # просто переоформила его в валидный JSON по схеме (parts + quick_replies + stage).
+    if response.parts and any(p.strip() for p in response.parts):
+        messages.append(
+            {
+                "role": "assistant",
+                "content": "\n".join(p for p in response.parts if p.strip()),
+            }
+        )
+
+    final = await provider.generate(
+        messages=messages,
+        tools=None,
+        response_format=LLM_RESPONSE_SCHEMA,
+        config=config,
+    )
+
+    ctx.llm_response = final
+    return final
