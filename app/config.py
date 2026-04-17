@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     # Google Sheets
     GOOGLE_SA_KEY_PATH: str = "/secrets/google-sa.json"
     GOOGLE_SHEET_ID: str = ""
+    GOOGLE_SHEETS_ENABLED: bool = False
 
     # DB
     DATABASE_URL: str
