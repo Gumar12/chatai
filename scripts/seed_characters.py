@@ -24,13 +24,15 @@ async def main():
             existing = await session.execute(
                 select(Character).where(Character.slug == raw["slug"])
             )
-            if existing.scalar_one_or_none():
-                print(f"skip (exists): {raw['slug']}")
-                continue
-
-            character = Character(**raw)
-            session.add(character)
-            print(f"created: {raw['slug']}")
+            found = existing.scalar_one_or_none()
+            if found:
+                for key, value in raw.items():
+                    setattr(found, key, value)
+                print(f"updated: {raw['slug']}")
+            else:
+                character = Character(**raw)
+                session.add(character)
+                print(f"created: {raw['slug']}")
         await session.commit()
 
     await dispose_engine()
