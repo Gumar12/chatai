@@ -61,20 +61,26 @@ async def main():
                         RagDocument.title == title,
                     )
                 )
-                if existing.scalar_one_or_none():
+                found = existing.scalar_one_or_none()
+                if found and found.content == content:
                     print(f"skip {category}/{title}")
                     continue
 
                 embedding = await embed(openai_client, f"{title}\n\n{content}")
-                doc = RagDocument(
-                    category=category,
-                    title=title,
-                    content=content,
-                    embedding=embedding,
-                    metadata_={},
-                )
-                session.add(doc)
-                print(f"created {category}/{title}")
+                if found:
+                    found.content = content
+                    found.embedding = embedding
+                    print(f"updated {category}/{title}")
+                else:
+                    doc = RagDocument(
+                        category=category,
+                        title=title,
+                        content=content,
+                        embedding=embedding,
+                        metadata_={},
+                    )
+                    session.add(doc)
+                    print(f"created {category}/{title}")
             await session.commit()
 
     await dispose_engine()

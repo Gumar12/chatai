@@ -31,11 +31,71 @@ SERVICES = [
         "active": True,
     },
     {
+        "slug": "postanovka_l",
+        "name": "Постановка звука Л",
+        "description": "Курс занятий по постановке звука Л (обычно 4-10 встреч)",
+        "duration_min": 45,
+        "price_amount": 8000,
+        "price_currency": "KZT",
+        "doctor_id": None,
+        "active": True,
+    },
+    {
+        "slug": "postanovka_sh",
+        "name": "Постановка шипящих",
+        "description": "Коррекция Ш/Щ/Ж/Ч — комплексно или по одному звуку (6-12 встреч)",
+        "duration_min": 45,
+        "price_amount": 8000,
+        "price_currency": "KZT",
+        "doctor_id": None,
+        "active": True,
+    },
+    {
+        "slug": "zaikanie",
+        "name": "Работа с заиканием",
+        "description": "Индивидуальная программа с дыхательной гимнастикой, 3-6 месяцев",
+        "duration_min": 60,
+        "price_amount": 12000,
+        "price_currency": "KZT",
+        "doctor_id": None,
+        "active": True,
+    },
+    {
+        "slug": "dizartria",
+        "name": "Коррекция дизартрии",
+        "description": "Работа по артикуляции и моторике речи, часто с логомассажем",
+        "duration_min": 60,
+        "price_amount": 12000,
+        "price_currency": "KZT",
+        "doctor_id": None,
+        "active": True,
+    },
+    {
+        "slug": "alalia",
+        "name": "Запуск речи (алалия, ЗРР)",
+        "description": "Работа с неговорящими детьми 2-5 лет, 2-3 раза в неделю",
+        "duration_min": 40,
+        "price_amount": 9000,
+        "price_currency": "KZT",
+        "doctor_id": None,
+        "active": True,
+    },
+    {
         "slug": "logomassage",
         "name": "Логопедический массаж",
         "description": "Массаж артикуляционных мышц, дополняет постановку звуков",
         "duration_min": 30,
         "price_amount": 6000,
+        "price_currency": "KZT",
+        "doctor_id": None,
+        "active": True,
+    },
+    {
+        "slug": "school_prep",
+        "name": "Подготовка к школе (логопедическая)",
+        "description": "Связная речь, фонематический слух, чтение и письмо (15-25 занятий)",
+        "duration_min": 50,
+        "price_amount": 9000,
         "price_currency": "KZT",
         "doctor_id": None,
         "active": True,
@@ -52,13 +112,15 @@ async def main():
             existing = await session.execute(
                 select(Service).where(Service.slug == svc_data["slug"])
             )
-            if existing.scalar_one_or_none():
-                print(f"skip (exists): {svc_data['slug']}")
-                continue
-
-            service = Service(**svc_data)
-            session.add(service)
-            print(f"created: {svc_data['slug']}")
+            found = existing.scalar_one_or_none()
+            if found:
+                for key, value in svc_data.items():
+                    setattr(found, key, value)
+                print(f"updated: {svc_data['slug']}")
+            else:
+                service = Service(**svc_data)
+                session.add(service)
+                print(f"created: {svc_data['slug']}")
         await session.commit()
 
     await dispose_engine()
