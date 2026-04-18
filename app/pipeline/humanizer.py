@@ -13,9 +13,9 @@ from app.pipeline.types import PipelineContext, QuickReplyOption
 
 log = get_logger(__name__)
 
-_DELAY_MIN = 1.0
-_DELAY_MAX = 4.0
-_CHARS_PER_SEC = 30.0
+_DELAY_MIN = 0.3
+_DELAY_MAX = 1.5
+_CHARS_PER_SEC = 60.0
 _FALLBACK_TEXT = "Секунду, уточняю"
 
 

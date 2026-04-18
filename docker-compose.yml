@@ -31,6 +31,7 @@ services:
     volumes:
       - ./app:/code/app
       - ./migrations:/code/migrations
+      - ./data:/code/data
       - ./secrets:/secrets:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import httpx; exit(0 if httpx.get('http://localhost:8000/health').status_code==200 else 1)"]
@@ -48,6 +49,7 @@ services:
     env_file: .env
     volumes:
       - ./app:/code/app
+      - ./data:/code/data
       - ./secrets:/secrets:ro
     depends_on:
       - redis

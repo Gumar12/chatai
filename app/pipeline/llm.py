@@ -75,14 +75,15 @@ TOOLS: list[dict] = [
         "type": "function",
         "function": {
             "name": "search_knowledge",
-            "description": "Найти информацию в базе (врачи, прайсы, услуги, FAQ)",
+            "description": "Поиск по базе знаний клиники: услуги и цены, FAQ, информация о клинике, развёрнутые био врачей. Передавай естественный запрос по-русски. Категория опциональна — если не знаешь, пропусти.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string"},
+                    "query": {"type": "string", "description": "Запрос от клиента естественным языком"},
                     "category": {
                         "type": "string",
-                        "enum": ["doctor", "price", "faq", "policy"],
+                        "enum": ["services", "faq", "clinic", "doctors"],
+                        "description": "services — прайс и описание услуг; faq — часто задаваемые вопросы; clinic — адрес, контакты, часы; doctors — био врачей",
                     },
                 },
                 "required": ["query"],

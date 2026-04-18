@@ -30,7 +30,7 @@ async def enqueue(ctx: PipelineContext) -> None:
             celery_app.send_task(
                 DEBOUNCE_TASK_NAME,
                 args=[ctx.ig_user_id, ctx.session_id],
-                countdown=5,
+                countdown=2,
             )
             log.info(
                 "debounce_task_scheduled",
